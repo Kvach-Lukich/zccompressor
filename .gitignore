@@ -1,4 +1,5 @@
 /target
+test
 /libs/ffmpeg/*
 /libs/mac_ffmpeg/*
 /libs/linux_ffmpeg/*
