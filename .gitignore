@@ -5,7 +5,6 @@
 /zccompressor
 /*zccompressor.zip
 !/libs/ffmpeg/download_link.txt
-/libs/mac_ffmpeg/*
 !/libs/mac_ffmpeg/download_link.txt
 /sign.command
 log.*
@@ -20,4 +19,5 @@ log.*
 !/mac_build.sh
 !/linux_make_app.sh
 !/win_make_app.cmd
+!/mac_make_app.sh
 /zccompressor.7z

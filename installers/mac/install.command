@@ -20,12 +20,12 @@ fi
 rm zcc.app/Contents/Resources/Assets.car
 rm zcc.app/Contents/Resources/applet.icns
 rm zcc.app/Contents/Resources/droplet.icns
-cp -f zcc.icns zcc.app/Contents/Resources/droplet.icns
+cp -f zc.icns zcc.app/Contents/Resources/droplet.icns
 ln -sf droplet.icns zcc.app/Contents/Resources/applet.icns
 mv -f zcc.app ../
 ln -sfn ${script_dir}/config.ini ../config.ini
 
-codesign --force --sign - ../zcc.app
 codesign --force --sign - *.dylib
 codesign --force --sign - zccompressor
+codesign --force --sign - ../zcc.app
 xattr -dr com.apple.quarantine ../../zccompressor
