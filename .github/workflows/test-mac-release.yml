@@ -17,22 +17,11 @@ jobs:
 
           unzip -o ./zccompressor.zip
 
-          cd ./zccompressor/data
-
-          ls
-
-          zsh ./install.command
-
-          ls
-
-          cd ../../
-
-          ditto -c -k --sequesterRsrc --keepParent ./zccompressor data.zip
-
+          cd ./zccompressor
+          zsh test.command
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: done
-          follow-symlinks: false
           path: ./data.zip
