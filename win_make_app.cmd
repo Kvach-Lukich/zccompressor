@@ -8,5 +8,5 @@ copy config.ini "zccompressor\data"
 copy installers\win\* "zccompressor\data"
 
 if "%~1"=="-z" (
-  7z a -tzip -mx=9 win_x64_zccompressor.zip zccompressor
+  7z a -t7z -mx=7 win_x64_zccompressor.7z zccompressor
 )
