@@ -1,6 +1,6 @@
 @echo off
-delete /r zccompressor
-delete win_x64_zccompressor.zip
+del /r zccompressor
+del win_x64_zccompressor.zip
 mkdir zccompressor\data
 copy "target\release\zccompressor.exe" "zccompressor\data\"
 copy libs\ffmpeg\bin\*.dll "zccompressor\data"
