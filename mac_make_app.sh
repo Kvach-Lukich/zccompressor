@@ -24,6 +24,6 @@ cp config.ini ./zccompressor/data/
 cp ./assets/zc.icns ./zccompressor/data/
 
 if [[ "$1" == "-z" ]]; then
-  rm -f mac_arm_zccompressor.zip
-  zip -9 -ry mac_arm_zccompressor.zip zccompressor
+  rm -f mac_arm_zccompressor.7z
+  7z a -t7z -mx=7 mac_arm_zccompressor.7z zccompressor
 fi

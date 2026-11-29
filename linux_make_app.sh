@@ -23,6 +23,6 @@ cp config.ini ./zccompressor/data/
 cp ./assets/zc.png ./zccompressor/data/
 
 if [[ "$1" == "-z" ]]; then
-  rm -f linux_x64_zccompressor.zip
-  zip -9 -ry linux_x64_zccompressor.zip zccompressor
+  rm -f linux_x64_zccompressor.7z
+  7z a -t7z -mx=7 linux_x64_zccompressor.7z zccompressor
 fi
