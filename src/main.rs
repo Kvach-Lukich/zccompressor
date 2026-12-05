@@ -154,6 +154,10 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     let sslen: usize=(sample_rate as f32/cfg().SEARCH_FREQ).ceil() as usize;
     let normalise:f32=10.0_f32.powf(cfg().NORMALISE / 20.0);
 
+    if slen<2*sslen{
+        winstop("To short audio!");
+    }
+
     let mut channel_streams: Vec<Vec<f32>> = vec![Vec::with_capacity(slen); nchannels];
 
 
@@ -181,17 +185,16 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
 
     let newpeak:f32=10.0_f32.powf((cfg().DR-avgdr) / 20.0);
 
-    for channel in channel_streams.iter_mut() {
-        let mut i: usize = sslen;
-        let rsize=channel.len()-sslen;
-        while i<rsize {
+    for (curch,channel) in channel_streams.iter_mut().enumerate() {
+        let mut i: usize = 0;
+        while i<channel.len() {
                         
             if channel[i].abs()>=newpeak {
                 let p: f32 = if channel[i] > 0.0 { 1.0 } else { -1.0 };
                 let mut j: usize = i;
                 let mut curmax:f32=0.0;
                 let mut rzeroindex:usize=0;
-                while j<channel.len()-1 && i+sslen>j {
+                while j<channel.len()-1 && j<i+sslen {
                     curmax=curmax.max(channel[j].abs());
                     if  channel[j]*p>=0.0 && channel[j+1]*p<0.0{
                         rzeroindex=j;
@@ -199,20 +202,28 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
                     }
                     j+=1;
                 }
+                if channel.len()-i<sslen && rzeroindex==0{
+                    rzeroindex=channel.len()-1;
+                }
 
                 let mut l: usize = i;
-                let mut lzeroindex:usize=0;
-                while l>1 && i-sslen<l {
+                let mut lzeroindex:usize=channel.len()-1;
+                while l>0 && l+sslen>i {
                     if channel[l]*p>=0.0 && channel[l-1]*p<0.0{
                         lzeroindex=l;
                         break;
                     }
                     l-=1;
                 }
-                if rzeroindex>0 && rzeroindex<channel.len() && lzeroindex>0 && lzeroindex<channel.len() && curmax>newpeak{
+                if lzeroindex==channel.len()-1 && i<=sslen{
+                    lzeroindex=0;
+                }
+                if rzeroindex>0 && rzeroindex<channel.len() && lzeroindex<channel.len() && curmax>newpeak{
                     let rdivider:f32=newpeak/curmax;
                     channel[lzeroindex..=rzeroindex].iter_mut().for_each(|s| *s *= rdivider);
                     i=rzeroindex;
+                }else{
+                    println!("Can't finde zerro-cross for ch: {curch} smplenum: {i} left-zero: {lzeroindex} right-zero: {rzeroindex} abs_max_voleme: {curmax}");
                 }
 
             }
@@ -227,7 +238,11 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     let mut interleaved: Vec<f32> = Vec::with_capacity(slen * nchannels);
     for i in 0..slen {
         for ch in 0..nchannels {
-            interleaved.push(channel_streams[ch][i]*newpeak);
+            let smpl=channel_streams[ch][i]*newpeak;
+            if smpl>1.0 {
+                println!("Achtung! Clipping! in cannel:{ch} smple:{i} vol:{smpl}");
+            }
+            interleaved.push(smpl);
         }
     }
 
