@@ -13,8 +13,6 @@ end open'
 rm -rf zcc.app
 if ! osacompile -o zcc.app -e "${script_src}"; then
 	print -rn -- "$script_src" | osacompile -o zcc.app
-	# print -rn -- "$script_src" > zcc.applescript
-	# osacompile -o zcc.app zcc.applescript
 	rm zcc.applescript
 fi
 
