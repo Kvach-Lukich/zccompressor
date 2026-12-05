@@ -13,7 +13,7 @@ jobs:
           brew install 7zip
           curl -fL -o ./zccompressor.7z \
             "https://github.com/Kvach-Lukich/zccompressor/releases/download/test/zccompressor.7z"
-          7z x archive.7z -y
+          7z x zccompressor.7z -y
           cd ./zccompressor/data
           zsh install.command
       - name: Upload artifact
