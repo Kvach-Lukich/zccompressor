@@ -8,20 +8,17 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Download, unpack, run scripts and pack result
-        shell: bash
         run: |
           set -o pipefail
-
-          curl -fL -o ./zccompressor.zip \
-            "https://github.com/Kvach-Lukich/zccompressor/releases/download/test/zccompressor.zip"
-
-          unzip -o ./zccompressor.zip
-
-          cd ./zccompressor
-          zsh test.command
+          brew install 7zip
+          curl -fL -o ./zccompressor.7z \
+            "https://github.com/Kvach-Lukich/zccompressor/releases/download/test/zccompressor.7z"
+          7z x archive.7z -y
+          cd ./zccompressor/data
+          zsh install.command
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: done
-          path: ./data.zip
+          path: ./zccompressor
