@@ -1,5 +1,5 @@
 @echo off
-del /r zccompressor
+rmdir /s /q zccompressor
 mkdir zccompressor\data
 copy "target\release\zccompressor.exe" "zccompressor\data\"
 copy libs\ffmpeg\bin\*.dll "zccompressor\data"

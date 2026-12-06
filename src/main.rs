@@ -20,8 +20,12 @@ use std::io::{self, Write};
 #[allow(non_snake_case)]
 struct Cfg{
     DEFAULT_OUTPATH: String,
+    #[deser(default = "limiter")]
+    MODE: String,
     #[deser(default = 9.0)]
     DR: f32,
+    #[deser(default = 1.0)]
+    COMRESSOR_KNEE: f32,
     #[deser(default = -0.3)]
     NORMALISE: f32,
     #[deser(default = "wav".to_string())]
@@ -46,6 +50,23 @@ struct Cfg{
     DR_WINDOW: f32,
     #[deser(default = true)]
     PRESS_ATEND: bool,
+}
+
+fn getcfg()->Cfg{
+    let ini_content = fs::read_to_string(env::current_exe().unwrap().parent().unwrap().join("config.ini")).expect("Config didn't loaded");
+    let mut cfg: Cfg = deser_ini::from_str(&ini_content).expect("Config didn't parsed");
+    if cfg.OUTPUT_CODEC=="wavpack" { cfg.OUTPUT_CODEC="wv".to_string(); }
+    cfg.MODE.make_ascii_lowercase();
+    if cfg.MODE!="limiter" && cfg.MODE!="compressor" { cfg.MODE="limiter".to_string(); }
+    cfg
+}
+
+#[derive(Default)]
+struct DrStruct {
+    #[allow(dead_code)]
+    channel_dr: Vec<f32>,
+    max: f32,
+    dr: f32,
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -83,14 +104,6 @@ static CFG: OnceLock<Cfg> = OnceLock::new();
 fn cfg() -> &'static Cfg {
     CFG.get().expect("Config is not initialized")
 }
-
-fn getcfg()->Cfg{
-    let ini_content = fs::read_to_string(env::current_exe().unwrap().parent().unwrap().join("config.ini")).expect("Config didn't loaded");
-    let mut cfg: Cfg = deser_ini::from_str(&ini_content).expect("Config didn't parsed");
-    if cfg.OUTPUT_CODEC=="wavpack" { cfg.OUTPUT_CODEC="wv".to_string(); }
-    cfg
-}
-
 
 fn getargs() -> Vec<String> {
     let paths: Vec<String> = env::args().skip(1).collect();
@@ -155,7 +168,9 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     let normalise:f32=10.0_f32.powf(cfg().NORMALISE / 20.0);
 
     if slen<2*sslen{
-        winstop("To short audio!");
+        println!("To short audio!");
+        return Ok(());
+        //winstop("To short audio!");
     }
 
     let mut channel_streams: Vec<Vec<f32>> = vec![Vec::with_capacity(slen); nchannels];
@@ -172,19 +187,32 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     drop(audio_data);
 
     let channel_dr=getdr(&channel_streams, sample_rate);
-    if channel_dr.is_empty() {
+    if channel_dr.dr<1.0 {
         return Ok(());
     }
-    let avgdr=*channel_dr.last().unwrap();
+    let avgdr=channel_dr.dr;
     if avgdr<=cfg().DR{
         println!("To compressed audio!");
     }
-
     println!("DR: {:.2}",avgdr);
     println!("Compress...");
 
-    let newpeak:f32=10.0_f32.powf((cfg().DR-avgdr) / 20.0);
-
+    let mut newpeak:f32;
+    let onewpeak:f32=10.0_f32.powf((cfg().DR-avgdr) / 20.0);
+    let mut rdivider: f32;
+    let mut ratio: f32=1.0;
+    if cfg().MODE=="compressor" {
+        newpeak=10.0_f32.powf((cfg().DR-avgdr-cfg().COMRESSOR_KNEE) / 20.0);
+        
+        if channel_dr.max>newpeak {
+            ratio=(onewpeak-newpeak)/(channel_dr.max-newpeak);
+        }else{
+            println!("Bug with max volume...");
+        }
+    }else{
+        newpeak=10.0_f32.powf((cfg().DR-avgdr) / 20.0);
+    }
+    
     for (curch,channel) in channel_streams.iter_mut().enumerate() {
         let mut i: usize = 0;
         while i<channel.len() {
@@ -202,7 +230,7 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
                     }
                     j+=1;
                 }
-                if channel.len()-i<sslen && rzeroindex==0{
+                if rzeroindex==0 && channel.len()-i<sslen{
                     rzeroindex=channel.len()-1;
                 }
 
@@ -219,8 +247,13 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
                     lzeroindex=0;
                 }
                 if rzeroindex>0 && rzeroindex<channel.len() && lzeroindex<channel.len() && curmax>newpeak{
-                    let rdivider:f32=newpeak/curmax;
+                    if cfg().MODE=="limiter"{
+                        rdivider=newpeak/curmax;
+                    }else{
+                        rdivider=(newpeak+(curmax-newpeak)*ratio)/curmax;
+                    }
                     channel[lzeroindex..=rzeroindex].iter_mut().for_each(|s| *s *= rdivider);
+                 
                     i=rzeroindex;
                 }else{
                     println!("Can't finde zerro-cross for ch: {curch} smplenum: {i} left-zero: {lzeroindex} right-zero: {rzeroindex} abs_max_voleme: {curmax}");
@@ -232,15 +265,18 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     }
 
     let channel_dr=getdr(&channel_streams, sample_rate);
-    println!("DR: {:.2}",channel_dr.last().unwrap());
-
-    let newpeak=normalise/newpeak;    
+    println!("DR: {:.2}", channel_dr.dr);
+    if cfg().MODE=="compressor"{
+        newpeak=normalise/onewpeak;
+    }else{
+        newpeak=normalise/newpeak;
+    }
     let mut interleaved: Vec<f32> = Vec::with_capacity(slen * nchannels);
     for i in 0..slen {
         for ch in 0..nchannels {
             let smpl=channel_streams[ch][i]*newpeak;
             if smpl>1.0 {
-                println!("Achtung! Clipping! in cannel:{ch} smple:{i} vol:{smpl}");
+                println!("Achtung! Clipping! {file} in cannel:{ch} smple:{i} vol:{smpl}");
             }
             interleaved.push(smpl);
         }
@@ -270,7 +306,7 @@ fn compressor(file: &String, out_dir:&String)-> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
-fn getdr(channel_streams: &[Vec<f32>], sample_rate: u32) ->Vec<f32>{
+fn getdr(channel_streams: &[Vec<f32>], sample_rate: u32) ->DrStruct{
     let nchannels=channel_streams.len();
     
     let slen: usize = channel_streams[0].len();
@@ -278,13 +314,13 @@ fn getdr(channel_streams: &[Vec<f32>], sample_rate: u32) ->Vec<f32>{
 
     if slen<2*sslen{
         println!("To short audio!");
-        return Vec::new();
+        return DrStruct::default();
     }
     
     let trimin = (sample_rate as f32*cfg().DR_WINDOW).round() as usize;
     let triminslicelen: usize =(slen+trimin-1)/trimin;
     let mut channel_rms: Vec<f32> = Vec::with_capacity(nchannels);
-    let mut channel_dr: Vec<f32> = Vec::with_capacity(nchannels+1);
+    let mut channel_dr: Vec<f32> = Vec::with_capacity(nchannels);
     let mut truepeak: f32=0.0;
     let mut avgdr: f32=0.0;
     for channel in channel_streams.iter() {
@@ -333,8 +369,7 @@ fn getdr(channel_streams: &[Vec<f32>], sample_rate: u32) ->Vec<f32>{
         avgdr+=dr;
     }
     avgdr=avgdr/nchannels as f32;
-    channel_dr.push(avgdr);
-    channel_dr
+    DrStruct {channel_dr, max: truepeak, dr: avgdr}
 }
 
 use ffmpeg_sys_next::AVERROR_EOF;
