@@ -24,9 +24,9 @@ jobs:
           ls
           ls ./Builds
           ls ./Builds/MacOSX
-          xcodebuild -list
-          #xcodebuild build -project "B-class compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
-          xcodebuild build -project "B-class_compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
+          xcodebuild -list -project "B-class compressor.xcodeproj"
+          xcodebuild build -project "B-class compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
+    
           cd ../
           #7z a -snl data.7z ./*
       - name: Upload artifact
