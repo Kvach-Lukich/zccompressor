@@ -1,0 +1,27 @@
+name: Build AU
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run-on-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Download, unpack, run scripts and pack result
+        run: |
+          set -o pipefail
+          brew install 7zip
+          curl -fL -o ./juce.7z "https://github.com/Kvach-Lukich/zccompressor/releases/download/test/juce.7z"
+          7zz x juce.7z -y
+          cd B-class_compressor
+          ../JUCE/Projucer.app/Contents/MacOS/Projucer --resave "B-class_compressor.jucer"
+          xcodebuild build -project "B-class compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
+          xcodebuild build -project "B-class_compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
+          cd ../
+          7z a -snl data.7z ./B-class_compressor/Builds
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: done
+          path: ./data.7z
