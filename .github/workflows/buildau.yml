@@ -10,6 +10,7 @@ jobs:
       - name: Download, unpack, run scripts and pack result
         run: |
           set -o pipefail
+          set +e
           brew install 7zip
           curl -fL -o ./juce.7z "https://github.com/Kvach-Lukich/zccompressor/releases/download/test/juce.7z"
           7zz x juce.7z -y
