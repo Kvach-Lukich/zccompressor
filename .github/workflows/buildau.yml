@@ -15,7 +15,14 @@ jobs:
           7zz x juce.7z -y
           rm juce.7z
           cd B-class_compressor
+          ls
+          ls /Builds
+          ls /Builds/MacOSX
+          rm -fr Builds
           ../JUCE/Projucer.app/Contents/MacOS/Projucer --resave "B-class_compressor.jucer"
+          ls
+          ls /Builds
+          ls /Builds/MacOSX
           xcodebuild -list
           #xcodebuild build -project "B-class compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
           xcodebuild build -project "B-class_compressor.xcodeproj" -scheme "B-class compressor - AU" -configuration Release  -destination "generic/platform=macOS"
